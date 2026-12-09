@@ -25,7 +25,7 @@ def agent_status(db: DbSession, _admin: AdminUser):
         pending_requests=db.scalar(select(func.count()).select_from(AgentRequest)
                                    .where(AgentRequest.claimed_at.is_(None))) or 0,
         pending_ai=db.scalar(select(func.count()).select_from(News).where(
-            News.processing_status.in_(["collected", "extracted"]))) or 0,
+            News.processing_status.in_(["collected", "extracted", "pending_triage"]))) or 0,
         ai=AiInfo(**ai_info()))
 
 

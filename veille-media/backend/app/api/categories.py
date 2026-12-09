@@ -3,6 +3,7 @@ from sqlalchemy import func, select
 
 from app.core.deps import AdminUser, CurrentUser, DbSession
 from app.models import Category, News, NewsCategory
+from app.models.news import VISIBLE
 from app.schemas.category import CategoryCreate, CategoryOut, CategoryUpdate
 
 router = APIRouter(prefix="/categories", tags=["categories"])
@@ -18,7 +19,7 @@ def _out(cat: Category, count: int = 0) -> CategoryOut:
 def list_categories(db: DbSession, _user: CurrentUser, include_inactive: bool = False):
     counts = dict(db.execute(
         select(NewsCategory.category_id, func.count())
-        .join(News, News.id == NewsCategory.news_id).where(News.duplicate_of_id.is_(None))
+        .join(News, News.id == NewsCategory.news_id).where(VISIBLE)
         .group_by(NewsCategory.category_id)).all())
     stmt = select(Category).order_by(Category.position, Category.id)
     if not include_inactive:
@@ -32,7 +33,7 @@ def nav_groups(db: DbSession, _user: CurrentUser):
     rows = db.execute(
         select(Category.nav_group, func.count(func.distinct(News.id)))
         .join(NewsCategory, NewsCategory.category_id == Category.id)
-        .join(News, (News.id == NewsCategory.news_id) & News.duplicate_of_id.is_(None))
+        .join(News, (News.id == NewsCategory.news_id) & VISIBLE)
         .where(Category.is_active).group_by(Category.nav_group)).all()
     counts = dict(rows)
     groups = db.execute(select(Category.nav_group, func.min(Category.position)).where(Category.is_active)

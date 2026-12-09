@@ -13,7 +13,7 @@ from app.scrapers.extractor import ExtractedPage, extract_page
 from app.scrapers.html_list import fetch_listing
 from app.scrapers.rss import fetch_rss, parse_feed
 from app.scrapers.sitemap import fetch_sitemap
-from app.services import ingest
+from app.services import ingest, scope
 from app.utils.urls import normalize_url, url_hash
 
 log = logging.getLogger(__name__)
@@ -92,8 +92,10 @@ def collect_source(db: Session, source_id: int, client: PoliteClient | None = No
     db.commit()
     own_client = client is None
     client = client or PoliteClient()
-    found = new = dups = errors = 0
+    found = new = dups = errors = out_window = 0
     status, message = "success", None
+    cutoff = scope.window_cutoff(scope.get_window(db))        # None = pas de limite de dates
+    await_triage = bool(scope.followed_ids(db))               # catégories suivies => tri IA avant affichage
     updates: dict = {}
     try:
         candidates, updates = _list_candidates(client, source)
@@ -108,6 +110,15 @@ def collect_source(db: Session, source_id: int, client: PoliteClient | None = No
                 dups += 1
                 continue
             try:
+                # Article ancien d'après le flux ou le sitemap : on ne télécharge pas la page, on mémorise seulement son identité.
+                early = ingest.sane(raw.published_at) or raw.extra.get("sitemap_date")
+                if scope.outside_window(early, cutoff):
+                    raw.title = raw.title or raw.url
+                    skipped = ingest.build_news(source.id, raw, None, None)
+                    if skipped and ingest.save_news(db, ingest.mark_out_of_scope(skipped)):
+                        out_window += 1
+                        known.add(skipped.url_hash)
+                    continue
                 page = text = None
                 if raw.content_html:
                     from app.utils.text import strip_html
@@ -116,15 +127,21 @@ def collect_source(db: Session, source_id: int, client: PoliteClient | None = No
                     page, page_text, failed = _enrich_from_page(client, raw)
                     errors += failed
                     text = page_text or text
-                news = ingest.build_news(source.id, raw, page, text)
+                news = ingest.build_news(source.id, raw, page, text, await_triage=await_triage)
                 if news is None:
                     errors += 1
                     continue
                 if news.url_hash in known or ingest.is_republished(db, source.id, news.content_hash):
                     dups += 1
                     continue
+                too_old = scope.outside_window(news.published_at, cutoff)   # date trouvée dans la page
+                if too_old:
+                    ingest.mark_out_of_scope(news)
                 if ingest.save_news(db, news):
-                    new += 1
+                    if too_old:
+                        out_window += 1
+                    else:
+                        new += 1
                     known.add(news.url_hash)
                 else:
                     dups += 1
@@ -132,6 +149,9 @@ def collect_source(db: Session, source_id: int, client: PoliteClient | None = No
                 log.exception("Erreur sur l'article %s", raw.url)
                 db.rollback()
                 errors += 1
+        if out_window:
+            note = f"{out_window} article(s) plus anciens que la fenêtre de collecte, ignorés"
+            message = f"{message}. {note}" if message else note
         if errors and not new and found:
             status = "error"
         elif errors:

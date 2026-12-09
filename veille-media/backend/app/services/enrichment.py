@@ -11,9 +11,10 @@ from sqlalchemy.orm import Session, joinedload
 
 from app.ai import get_provider
 from app.ai.base import AIProvider, ProviderError, RateLimited
-from app.ai.prompts import PROMPT_VERSION, SYSTEM, build_prompt
+from app.ai.prompts import PROMPT_VERSION, SYSTEM, TRIAGE_SYSTEM, build_prompt, build_triage_prompt
 from app.core.config import settings
 from app.models import Category, News, NewsCategory, NewsSummary
+from app.services import scope
 
 log = logging.getLogger(__name__)
 RETRY_AFTER = timedelta(minutes=15)
@@ -135,8 +136,76 @@ def enrich_news(db: Session, news: News, provider: AIProvider) -> None:
             news.processing_status = "failed"
         db.commit()
         return
-    news.processing_status = "enriched"
+    news.processing_status = "enriched" if _in_scope(db, news) else "out_of_scope"
     db.commit()
+
+
+def _in_scope(db: Session, news: News) -> bool:
+    """Sans catégories suivies, tout est dans le périmètre. Sinon : au moins une catégorie de l'article doit être suivie."""
+    followed = scope.followed_ids(db)
+    if not followed:
+        return True
+    ids = set(db.scalars(select(NewsCategory.category_id).where(NewsCategory.news_id == news.id)))
+    return bool(ids & followed)
+
+
+class _TriageItem(BaseModel):
+    n: int
+    categories: list[_Cat] = Field(min_length=1)
+
+
+class _TriageResult(BaseModel):
+    results: list[_TriageItem]
+
+
+TRIAGE_CHUNK = 20        # articles classés par requête : une seule requête pour vingt titres
+TRIAGE_PER_PASS = 60
+
+
+def triage_batch(db: Session, items: list[News], provider: AIProvider) -> int:
+    """Classement rapide (titre + début du texte) de plusieurs articles en UNE requête.
+    Les articles hors catégories suivies sont écartés sans jamais demander de résumé : c'est l'économie de quota."""
+    cats = db.execute(select(Category.id, Category.slug, Category.name).where(Category.is_active)
+                      .order_by(Category.position)).all()
+    valid = {slug: cid for cid, slug, _ in cats}
+    if "autres" not in valid:
+        raise ProviderError("La catégorie de repli « autres » est inactive ou absente")
+    followed = scope.followed_ids(db)
+    numbered = {i + 1: n for i, n in enumerate(items)}
+    prompt = build_triage_prompt(
+        [(i, n.title, (n.excerpt or n.content_text or "")[:300]) for i, n in numbered.items()],
+        [(s, nm) for _, s, nm in cats])
+    raw = provider.generate_json(TRIAGE_SYSTEM, prompt)       # RateLimited / ProviderError remontent à l'appelant
+    cleaned = re.sub(r"^```(?:json)?|```$", "", raw.strip(), flags=re.M).strip()
+    try:
+        parsed = _TriageResult.model_validate(json.loads(cleaned))
+    except (ValueError, ValidationError) as e:
+        raise ProviderError(f"Réponse de tri non conforme : {str(e)[:200]}") from e
+
+    done = 0
+    for item in parsed.results:
+        news = numbered.get(item.n)
+        if news is None:
+            continue
+        has_manual = db.scalar(select(NewsCategory.news_id).where(NewsCategory.news_id == news.id,
+                                                                  NewsCategory.origin == "manual").limit(1))
+        if not has_manual:
+            db.execute(delete(NewsCategory).where(NewsCategory.news_id == news.id))
+            for cid, primary, conf in pick_categories(AIResult.model_validate({"categories": [c.model_dump() for c in item.categories]}), valid):
+                db.add(NewsCategory(news_id=news.id, category_id=cid, is_primary=primary, confidence=conf, origin="ai"))
+            db.flush()
+        if _in_scope(db, news):
+            news.processing_status = "extracted" if news.content_text else "collected"
+        else:
+            news.processing_status = "out_of_scope"     # le texte est conservé : l'article pourra revenir si le choix change
+        done += 1
+    db.commit()
+    return done
+
+
+def untriaged(db: Session, limit: int) -> list[News]:
+    return list(db.scalars(select(News).where(News.processing_status == "pending_triage", News.duplicate_of_id.is_(None))
+                           .order_by(News.sort_date.desc()).limit(limit)))
 
 
 def pending_ids(db: Session, limit: int) -> list[int]:
@@ -158,6 +227,21 @@ def process_pending(db: Session, limit: int | None = None, provider: AIProvider 
         return 0
     done = 0
     gap = 60.0 / settings.ai_requests_per_minute if settings.ai_requests_per_minute > 0 else 0
+    if scope.followed_ids(db):
+        # 1) tri par lots : décide quels articles méritent un résumé
+        pending = untriaged(db, TRIAGE_PER_PASS)
+        for i in range(0, len(pending), TRIAGE_CHUNK):
+            try:
+                triage_batch(db, pending[i:i + TRIAGE_CHUNK], provider)
+            except RateLimited:
+                log.warning("Quota IA atteint pendant le tri : reprise au prochain passage")
+                return done
+            except ProviderError as e:
+                log.warning("Tri IA en échec (%s) : nouvel essai au prochain passage", e)
+                db.rollback()
+                break
+            if gap:
+                sleep(gap)
     for nid in pending_ids(db, limit or settings.ai_batch_size):
         news = db.scalar(select(News).where(News.id == nid).options(joinedload(News.source)))
         try:

@@ -5,12 +5,13 @@ from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.models import Category, News, NewsCategory, NewsSummary, Source, User
+from app.models.news import VISIBLE
 from app.schemas.admin import AdminDashboardOut, CategoryCount, DailyCount, DashboardOut
 from app.services.news import TZ, _read_exists
 
 
 def _common(db: Session, user: User) -> dict:
-    not_dup = News.duplicate_of_id.is_(None)
+    not_dup = VISIBLE
     now = datetime.now(TZ)
     today_start = datetime.combine(now.date(), time.min, tzinfo=TZ)
     count = lambda *conds: db.scalar(select(func.count()).select_from(News).where(not_dup, *conds)) or 0
@@ -48,7 +49,7 @@ def build_admin_dashboard(db: Session, user: User) -> AdminDashboardOut:
         users_count=db.scalar(select(func.count()).select_from(User)) or 0,
         sources_in_error=db.scalar(select(func.count()).select_from(Source).where(Source.status == "error")) or 0,
         pending_ai=db.scalar(select(func.count()).select_from(News).where(
-            News.processing_status.in_(["collected", "extracted"]))) or 0,
+            News.processing_status.in_(["collected", "extracted", "pending_triage"]))) or 0,
         summaries_failed=db.scalar(select(func.count()).select_from(NewsSummary).where(
             NewsSummary.status == "failed")) or 0,
     )

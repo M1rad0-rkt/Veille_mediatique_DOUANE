@@ -1,5 +1,7 @@
 from datetime import date, datetime
 
+from typing import Literal
+
 from pydantic import BaseModel, Field
 
 
@@ -79,13 +81,25 @@ class CollectRequestIn(BaseModel):
     source_id: int | None = None   # None = toutes les sources actives
 
 
+class CollectWindow(BaseModel):
+    """Période collectée : off = sans limite ; today = depuis minuit ; hours = les N dernières heures ;
+    since_yesterday = depuis hier à l'heure indiquée (ex. 12 h, comme une revue de presse quotidienne)."""
+    mode: Literal["off", "today", "hours", "since_yesterday"] = "off"
+    hours: int = Field(default=24, ge=1, le=168)
+    hour: int = Field(default=12, ge=0, le=23)
+
+
 class SettingsOut(BaseModel):
     default_interval_minutes: int
+    collect_window: CollectWindow
+    followed_category_slugs: list[str]          # vide = toutes les catégories
 
 
 class SettingsIn(BaseModel):
     default_interval_minutes: int | None = Field(default=None, ge=5, le=1440)
     apply_to_all_sources: bool = False
+    collect_window: CollectWindow | None = None
+    followed_category_slugs: list[str] | None = None
 
 
 class ProbeOut(BaseModel):

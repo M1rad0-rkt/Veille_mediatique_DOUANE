@@ -13,10 +13,10 @@ export default function Filters({ params, setParams, categories, sources, hideCa
   const hasFilters = ["q", "category", "source_id", "date_from", "date_to", "read_status"].some((k) => params.get(k));
 
   return (
-    <div className="card mb-5 grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-6">
+    <div className="card mb-5 grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-6" role="search">
       <label className="relative sm:col-span-2">
         <span className="label">Mot-clé</span>
-        <Search className="absolute left-3 top-[34px] h-4 w-4 text-slate-400" />
+        <Search className="pointer-events-none absolute left-3 top-[34px] h-4 w-4 text-slate-400" />
         <input className="input pl-9" placeholder="Rechercher…" value={q} onChange={(e) => setQ(e.target.value)} />
       </label>
       {!hideCategory && (

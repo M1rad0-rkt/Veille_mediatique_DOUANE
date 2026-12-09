@@ -33,7 +33,8 @@ def is_republished(db: Session, source_id: int, chash: str) -> bool:
                                            News.collected_at >= since).limit(1)) is not None
 
 
-def build_news(source_id: int, raw: RawArticle, page: ExtractedPage | None, full_text: str | None) -> News | None:
+def build_news(source_id: int, raw: RawArticle, page: ExtractedPage | None, full_text: str | None,
+               await_triage: bool = False) -> News | None:
     """Fusionne les infos du flux et de la page. Retourne None si l'article est inexploitable (pas de titre)."""
     title = (raw.title or (page.title if page else None) or "").strip()
     if not title:
@@ -56,7 +57,8 @@ def build_news(source_id: int, raw: RawArticle, page: ExtractedPage | None, full
         excerpt=excerpt, author=(raw.author or (page.author if page else None)),
         image_url=raw.image_url or (page.image_url if page else None),
         published_at=published, published_at_origin=origin,
-        processing_status="extracted" if text else "collected",
+        # Quand des catégories sont suivies, l'article reste caché jusqu'à son tri par l'IA.
+        processing_status="pending_triage" if await_triage else ("extracted" if text else "collected"),
     )
 
 
@@ -69,3 +71,11 @@ def save_news(db: Session, news: News) -> bool:
     except IntegrityError:
         db.rollback()
         return False
+
+
+def mark_out_of_scope(news: News) -> News:
+    """Garde seulement l'identité de l'article (titre, lien, date, empreintes) pour ne pas le recollecter."""
+    news.processing_status = "out_of_scope"
+    news.content_text = news.excerpt = news.image_url = news.author = None
+    news.content_is_partial = True
+    return news

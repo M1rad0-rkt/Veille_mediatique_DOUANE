@@ -55,6 +55,10 @@ Sources (RSS / sitemap / HTML) ──► Agent (worker) ──► PostgreSQL ◄
   (`openai` accepte aussi un modèle local Ollama / LM Studio via `OPENAI_BASE_URL`).
 - **Texte intégral** : stocké pour le traitement interne uniquement, jamais renvoyé par l'API. L'interface affiche titre, résumé IA, extrait du flux et lien
   vers l'original ; les images sont affichées depuis le site d'origine (non copiées).
+- **Périmètre de collecte** (Administration → Agent de collecte) : une *fenêtre de dates* (aujourd'hui, N dernières heures, ou depuis hier à une heure
+  donnée, en heure de Madagascar) et des *thèmes suivis*. Les articles trop anciens sont mémorisés sans télécharger leur page ; un article sans date n'est jamais écarté.
+  Quand des thèmes sont suivis, les nouveaux articles restent cachés jusqu'à un tri par l'IA (une requête pour vingt articles) : seuls ceux qui correspondent
+  sont affichés et résumés, les autres sont mis de côté (et reviennent si l'on change de thèmes). Sans clé IA, aucun article n'apparaît tant que des thèmes sont suivis.
 - **Fréquence** : par source (`interval_minutes`) et valeur par défaut modifiable dans Administration → Agent. Après des échecs consécutifs, l'intervalle double (x2, x4, x8 max).
 
 ## Tests

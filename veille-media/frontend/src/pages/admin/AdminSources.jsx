@@ -95,7 +95,7 @@ export default function AdminSources() {
             {data.map((s) => (
               <tr key={s.id}>
                 <td className="td"><p className="font-medium">{s.name}</p><p className="text-xs text-slate-500">{s.base_url}</p>{s.last_error && <p className="mt-1 max-w-xs text-xs text-red-600">{s.last_error}</p>}</td>
-                <td className="td uppercase text-xs">{s.type}{s.robots_ok === false && <span className="ml-1 text-red-600">robots✗</span>}</td>
+                <td className="td text-xs">{{ rss: "Flux RSS", sitemap: "Sitemap", html: "Page HTML" }[s.type] || s.type}{s.robots_ok === false && <span className="mt-0.5 block text-red-600">robots.txt interdit</span>}</td>
                 <td className="td"><StatusBadge status={s.status} active={s.is_active} /></td>
                 <td className="td text-xs">{timeAgo(s.last_success_at)}</td>
                 <td className="td text-xs">{s.interval_minutes} min</td>

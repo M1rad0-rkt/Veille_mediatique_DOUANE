@@ -76,26 +76,26 @@ export default function NewsDetail() {
   return (
     <div className="mx-auto max-w-3xl">
       <button className="btn-ghost mb-3 !px-2" onClick={() => navigate(-1)}><ArrowLeft className="h-4 w-4" /> Retour</button>
-      <article className="card space-y-5 p-5 sm:p-7">
-        {item.image_url && <img src={item.image_url} alt="" referrerPolicy="no-referrer" className="max-h-80 w-full rounded-lg object-cover" onError={(e) => (e.currentTarget.style.display = "none")} />}
+      <article className="card space-y-6 p-5 sm:p-8">
+        {item.image_url && <img src={item.image_url} alt="" referrerPolicy="no-referrer" className="max-h-96 w-full rounded-lg object-cover" onError={(e) => (e.currentTarget.style.display = "none")} />}
         <header className="space-y-2">
           <div className="flex flex-wrap gap-1.5">{item.categories.map((c) => <CategoryBadge key={c.id} category={c} />)}</div>
-          <h1 className="text-2xl font-semibold leading-snug">{item.title}</h1>
+          <h1 className="font-serif text-3xl font-semibold leading-tight tracking-tight text-brand-950 dark:text-white">{item.title}</h1>
           <p className="text-sm text-slate-500">
-            <span className="font-medium text-slate-700 dark:text-slate-300">{item.source.name}</span> · <span className={item.published_at ? "" : "italic"}>{publishedLabel(item)}</span>
-            {item.author && <> · {item.author}</>}
+            <span className="font-semibold text-brand-700 dark:text-brand-300">{item.source.name}</span>, <span className={item.published_at ? "" : "italic"}>{publishedLabel(item)}</span>
+            {item.author && <>, par {item.author}</>}
           </p>
         </header>
 
         <SummaryBlock news={item} />
 
         {s?.status === "ok" && s.key_points?.length > 0 && (
-          <section><h2 className="mb-1 text-sm font-semibold">Informations essentielles</h2>
-            <ul className="list-disc space-y-1 pl-5 text-sm">{s.key_points.map((k, i) => <li key={i}>{k}</li>)}</ul>
+          <section><h2 className="mb-2 font-serif text-lg font-semibold text-brand-900 dark:text-white">Informations essentielles</h2>
+            <ul className="list-disc space-y-1.5 pl-5 text-sm leading-relaxed marker:text-brand-500">{s.key_points.map((k, i) => <li key={i}>{k}</li>)}</ul>
           </section>
         )}
         {s?.status === "ok" && s.entities && Object.values(s.entities).some((v) => v?.length) && (
-          <section><h2 className="mb-1 text-sm font-semibold">Personnes et organisations concernées</h2>
+          <section><h2 className="mb-2 font-serif text-lg font-semibold text-brand-900 dark:text-white">Personnes et organisations concernées</h2>
             <div className="space-y-1 text-sm">
               {[["people", "Personnes"], ["organizations", "Organisations"], ["places", "Lieux"]].map(([k, label]) =>
                 s.entities[k]?.length ? <p key={k}><span className="text-slate-500">{label} : </span>{s.entities[k].join(", ")}</p> : null)}
@@ -106,7 +106,7 @@ export default function NewsDetail() {
 
         <div className="flex flex-wrap items-center gap-2 border-t border-slate-200 pt-4 dark:border-slate-800">
           <a className="btn-primary" href={item.url} target="_blank" rel="noopener noreferrer">Lire l'article original <ExternalLink className="h-4 w-4" /></a>
-          <button className="btn-outline" onClick={toggleFav}><Star className={`h-4 w-4 ${item.is_favorite ? "fill-amber-400 text-amber-400" : ""}`} />{item.is_favorite ? "Dans les favoris" : "Ajouter aux favoris"}</button>
+          <button className="btn-outline" onClick={toggleFav}><Star className={`h-4 w-4 ${item.is_favorite ? "fill-brand-500 text-brand-500" : ""}`} />{item.is_favorite ? "Dans les favoris" : "Ajouter aux favoris"}</button>
           <button className="btn-ghost" onClick={markUnread}>Marquer comme non lu</button>
           {isAdmin && <>
             <button className="btn-outline" onClick={() => setEditing(true)}>Corriger la catégorie</button>
@@ -118,12 +118,12 @@ export default function NewsDetail() {
 
       {item.related.length > 0 && (
         <section className="mt-6">
-          <h2 className="mb-2 text-sm font-semibold">Autres articles sur le même sujet</h2>
+          <h2 className="mb-2 font-serif text-lg font-semibold text-brand-900 dark:text-white">Autres articles sur le même sujet</h2>
           <ul className="card divide-y divide-slate-100 dark:divide-slate-800">
             {item.related.map((r) => (
               <li key={r.id} className="p-3">
-                <Link to={`/actualites/${r.id}`} className="text-sm font-medium hover:text-brand-600">{r.title}</Link>
-                <p className="text-xs text-slate-500">{r.source.name} · {publishedLabel(r)}</p>
+                <Link to={`/actualites/${r.id}`} className="font-serif text-base font-medium hover:text-brand-700">{r.title}</Link>
+                <p className="text-xs text-slate-500">{r.source.name}, {publishedLabel(r)}</p>
               </li>
             ))}
           </ul>

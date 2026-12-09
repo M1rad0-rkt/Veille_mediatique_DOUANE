@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session, joinedload, selectinload
 
 from app.core.config import settings
 from app.models import (Category, News, NewsCategory, User, UserFavorite, UserReadHistory)
+from app.models.news import VISIBLE
 from app.schemas.news import (CategoryTag, NewsOut, NewsPage, SourceMini, SummaryOut)
 
 TZ = ZoneInfo(settings.timezone)
@@ -46,7 +47,7 @@ def _read_exists(user_id: int):
 def _base_select(user_id: int):
     return (
         select(News, _fav_exists(user_id).label("is_favorite"), _read_exists(user_id).label("is_read"))
-        .where(News.duplicate_of_id.is_(None))
+        .where(VISIBLE)
         .options(
             joinedload(News.source),
             joinedload(News.summary),
@@ -105,7 +106,7 @@ def list_news(db: Session, user: User, f: NewsFilters, *, favorites_only: bool =
               history_only: bool = False) -> NewsPage:
     conds = _conditions(f, user.id, favorites_only)
     stmt = _base_select(user.id).where(*conds)
-    count_stmt = select(func.count()).select_from(News).where(News.duplicate_of_id.is_(None), *conds)
+    count_stmt = select(func.count()).select_from(News).where(VISIBLE, *conds)
 
     if history_only:  # tri par date de lecture
         join_on = and_(UserReadHistory.news_id == News.id, UserReadHistory.user_id == user.id)

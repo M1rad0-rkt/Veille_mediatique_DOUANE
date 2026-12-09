@@ -19,19 +19,15 @@ export default function NewsCard({ item, onChange }) {
   const openOriginal = () => { if (!item.is_read) newsApi.read(item.id, true).then(() => onChange?.({ ...item, is_read: true })).catch(() => {}); };
 
   return (
-    <article className="card flex flex-col overflow-hidden sm:flex-row">
-      {item.image_url && imgOk && (
-        <img src={item.image_url} alt="" loading="lazy" referrerPolicy="no-referrer" onError={() => setImgOk(false)}
-             className="h-40 w-full shrink-0 object-cover sm:h-auto sm:w-48" />
-      )}
-      <div className="flex min-w-0 flex-1 flex-col gap-2 p-4">
-        <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500">
-          {!item.is_read && <span className="h-2 w-2 rounded-full bg-brand-500" title="Non lu" />}
-          <span className="font-medium text-slate-700 dark:text-slate-300">{item.source.name}</span>
-          <span>·</span>
+    // Le filet bleu à gauche signale un article non lu : c'est une information, pas une décoration.
+    <article className={`card relative flex flex-col-reverse gap-4 p-4 transition-shadow hover:shadow-lift sm:flex-row sm:p-5 ${item.is_read ? "" : "border-l-[3px] border-l-brand-500"}`}>
+      <div className="flex min-w-0 flex-1 flex-col gap-2.5">
+        <p className="flex flex-wrap items-center gap-x-2 text-xs text-slate-500">
+          <span className="font-semibold text-brand-700 dark:text-brand-300">{item.source.name}</span>
           <span className={item.published_at ? "" : "italic"}>{publishedLabel(item)}</span>
-        </div>
-        <Link to={`/actualites/${item.id}`} className={`text-base leading-snug hover:text-brand-600 ${item.is_read ? "font-normal" : "font-semibold"}`}>
+          {!item.is_read && <span className="rounded-full bg-brand-50 px-2 py-0.5 font-medium text-brand-700 dark:bg-brand-900/50 dark:text-brand-200">Non lu</span>}
+        </p>
+        <Link to={`/actualites/${item.id}`} className={`font-serif text-xl leading-snug text-slate-900 hover:text-brand-700 dark:text-slate-50 dark:hover:text-brand-300 ${item.is_read ? "font-medium" : "font-semibold"}`}>
           {item.title}
         </Link>
         <SummaryBlock news={item} compact />
@@ -39,14 +35,18 @@ export default function NewsCard({ item, onChange }) {
           <div className="flex flex-wrap gap-1.5">{item.categories.map((c) => <CategoryBadge key={c.id} category={c} />)}</div>
           <div className="flex items-center gap-1">
             <button className="btn-ghost !px-2" onClick={toggleFav} aria-pressed={fav} title={fav ? "Retirer des favoris" : "Ajouter aux favoris"}>
-              <Star className={`h-4 w-4 ${fav ? "fill-amber-400 text-amber-400" : ""}`} />
+              <Star className={`h-4 w-4 ${fav ? "fill-brand-500 text-brand-500" : ""}`} />
             </button>
-            <a className="btn-outline" href={item.url} target="_blank" rel="noopener noreferrer" onClick={openOriginal}>
+            <a className="btn-soft" href={item.url} target="_blank" rel="noopener noreferrer" onClick={openOriginal}>
               Lire l'original <ExternalLink className="h-3.5 w-3.5" />
             </a>
           </div>
         </div>
       </div>
+      {item.image_url && imgOk && (
+        <img src={item.image_url} alt="" loading="lazy" referrerPolicy="no-referrer" onError={() => setImgOk(false)}
+             className="h-44 w-full shrink-0 rounded-lg object-cover sm:h-32 sm:w-44" />
+      )}
     </article>
   );
 }

@@ -3,7 +3,7 @@ import { useParams, useSearchParams } from "react-router-dom";
 import Filters from "../components/Filters";
 import NewsCard from "../components/NewsCard";
 import Pagination from "../components/Pagination";
-import { EmptyState, ErrorBox, Loading, PageTitle } from "../components/ui";
+import { EmptyState, ErrorBox, NewsSkeleton, PageTitle } from "../components/ui";
 import { useNewsPoll } from "../contexts/NewsPollContext";
 import useAsync from "../hooks/useAsync";
 import { categories as categoriesApi, news as newsApi, sources as sourcesApi } from "../services/endpoints";
@@ -47,11 +47,11 @@ export default function Feed({ mode = "all" }) {
       <PageTitle title={title} subtitle="Les plus récentes d'abord" />
       <Filters params={params} setParams={setParams} categories={cats || []} sources={srcs || []} hideCategory={!!group} />
       {newCount > 0 && page === 1 && (
-        <button className="btn-primary mb-4 w-full justify-center" onClick={acknowledge}>
+        <button className="btn-primary mb-4 w-full" onClick={acknowledge}>
           {newCount} nouvelle(s) actualité(s) collectée(s) — afficher
         </button>
       )}
-      {error ? <ErrorBox message={error} onRetry={reload} /> : loading && !data ? <Loading /> : (
+      {error ? <ErrorBox message={error} onRetry={reload} /> : loading && !data ? <NewsSkeleton /> : (
         <>
           {data.items.length === 0 ? (
             <EmptyState title="Aucune actualité à afficher"

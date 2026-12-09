@@ -51,4 +51,4 @@ class GeminiProvider:
                 return "".join(p.get("text", "") for p in parts)
             except (KeyError, IndexError, TypeError):
                 raise ProviderError("Réponse Gemini vide ou inattendue")
-        raise RateLimited(f"Gemini indisponible ({last}) : nouvel essai plus tard")
+        raise ProviderError(f"Gemini injoignable ({last})")

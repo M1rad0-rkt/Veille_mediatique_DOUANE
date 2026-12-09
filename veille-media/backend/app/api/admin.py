@@ -4,6 +4,7 @@ from sqlalchemy import func, select, update
 from app.core.deps import AdminUser, CurrentUser, DbSession
 from app.core.security import hash_password
 from app.models import AppSetting, CollectionLog, Role, Source, User
+from app.services import scope
 from app.schemas.admin import (AdminDashboardOut, CollectionLogOut, DashboardOut, SettingsIn, SettingsOut)
 from app.schemas.user import UserCreate, UserOut, UserUpdate
 from app.services.dashboard import build_admin_dashboard, build_dashboard
@@ -90,14 +91,19 @@ def _interval(db) -> int:
     return int(row.value) if row and row.value else 30
 
 
+def _settings_out(db) -> SettingsOut:
+    return SettingsOut(default_interval_minutes=_interval(db), collect_window=scope.get_window(db),
+                       followed_category_slugs=scope.followed_slugs(db))
+
+
 @router.get("/admin/settings", response_model=SettingsOut)
 def get_settings(db: DbSession, _admin: AdminUser):
-    return SettingsOut(default_interval_minutes=_interval(db))
+    return _settings_out(db)
 
 
 @router.put("/admin/settings", response_model=SettingsOut)
 def put_settings(body: SettingsIn, db: DbSession, _admin: AdminUser):
-    """Fréquence de collecte par défaut (nouvelles sources) ; apply_to_all_sources l'impose à toutes les sources."""
+    """Fréquence de collecte, fenêtre de dates et catégories suivies. Seuls les champs envoyés sont modifiés."""
     if body.default_interval_minutes is not None:
         row = db.get(AppSetting, "default_interval_minutes")
         if row:
@@ -106,5 +112,9 @@ def put_settings(body: SettingsIn, db: DbSession, _admin: AdminUser):
             db.add(AppSetting(key="default_interval_minutes", value=body.default_interval_minutes))
         if body.apply_to_all_sources:
             db.execute(update(Source).values(interval_minutes=body.default_interval_minutes))
-        db.commit()
-    return SettingsOut(default_interval_minutes=_interval(db))
+    if body.collect_window is not None:
+        scope.set_window(db, body.collect_window.model_dump())
+    if body.followed_category_slugs is not None:
+        scope.set_followed(db, body.followed_category_slugs)   # valide les identifiants et remet en circulation ce qui revient
+    db.commit()
+    return _settings_out(db)

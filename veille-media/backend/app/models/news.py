@@ -1,7 +1,7 @@
 from datetime import datetime
 
 from sqlalchemy import (Boolean, Computed, DateTime, Float, ForeignKey, Index, Integer,
-                        String, Text, func, text)
+                        String, Text, and_, func, text)
 from sqlalchemy.dialects.postgresql import JSONB, TSVECTOR
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -86,3 +86,10 @@ class NewsSummary(Base):
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
     news: Mapped[News] = relationship(back_populates="summary")
+
+
+# Un article est visible (liste, compteurs, tableau de bord) s'il n'est ni un doublon, ni hors périmètre
+# (hors fenêtre de dates ou hors catégories suivies), ni en attente de tri par l'IA (quand des catégories sont suivies).
+# Les articles hors périmètre restent en base : cela évite de les recollecter.
+HIDDEN_STATUSES = ("out_of_scope", "pending_triage")
+VISIBLE = and_(News.duplicate_of_id.is_(None), News.processing_status.notin_(HIDDEN_STATUSES))

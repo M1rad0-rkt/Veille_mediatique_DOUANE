@@ -3,7 +3,7 @@ import { Play, Sparkles } from "lucide-react";
 import { ErrorBox, Loading, PageTitle, StatusBadge } from "../../components/ui";
 import useAsync from "../../hooks/useAsync";
 import { errorMessage } from "../../services/api";
-import { admin, agent } from "../../services/endpoints";
+import { admin, agent, categories as categoriesApi } from "../../services/endpoints";
 import { formatDateTime, timeAgo } from "../../utils/format";
 
 export default function AdminAgent() {
@@ -20,6 +20,24 @@ export default function AdminAgent() {
     return () => window.clearInterval(id);
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (settings.data) setInterval_(String(settings.data.default_interval_minutes)); }, [settings.data]);
+
+  // Périmètre de collecte : fenêtre de dates et thèmes suivis
+  const cats = useAsync(() => categoriesApi.list(), []);
+  const [win, setWin] = useState({ mode: "off", hours: 24, hour: 12 });
+  const [followed, setFollowed] = useState([]);
+  const [savingScope, setSavingScope] = useState(false);
+  useEffect(() => {
+    if (settings.data) { setWin(settings.data.collect_window); setFollowed(settings.data.followed_category_slugs); }
+  }, [settings.data]);
+  const toggleFollowed = (slug) => setFollowed((f) => (f.includes(slug) ? f.filter((x) => x !== slug) : [...f, slug]));
+  const saveScope = async () => {
+    setSavingScope(true);
+    try {
+      await admin.saveSettings({ collect_window: { ...win, hours: Number(win.hours), hour: Number(win.hour) }, followed_category_slugs: followed });
+      setMsg("Périmètre enregistré. Il s'applique à la prochaine collecte.");
+      settings.reload(); status.reload();
+    } catch (e) { setMsg(errorMessage(e)); } finally { setSavingScope(false); }
+  };
 
   if ((status.loading && !status.data) || (logs.loading && !logs.data)) return <Loading />;
   if (status.error) return <ErrorBox message={status.error} onRetry={status.reload} />;
@@ -53,7 +71,50 @@ export default function AdminAgent() {
           <label className="mt-1 flex items-center gap-1 text-xs text-slate-500"><input type="checkbox" checked={applyAll} onChange={(e) => setApplyAll(e.target.checked)} /> Appliquer à toutes les sources</label></div>
       </div>
 
-      <h2 className="mb-2 text-sm font-semibold">Sources</h2>
+      <section className="card mb-6 p-5">
+        <h2 className="font-serif text-lg font-semibold text-brand-900 dark:text-white">Périmètre de collecte</h2>
+        <p className="mt-1 text-sm text-slate-500">Limitez ce qui est gardé : seule la période choisie et les thèmes cochés apparaissent dans le fil. Le reste est mis de côté, sans résumé.</p>
+        <div className="mt-4 grid gap-6 lg:grid-cols-2">
+          <div className="space-y-3">
+            <label className="block"><span className="label">Période collectée</span>
+              <select className="input" value={win.mode} onChange={(e) => setWin({ ...win, mode: e.target.value })}>
+                <option value="off">Sans limite (les derniers articles de chaque flux)</option>
+                <option value="today">Aujourd'hui seulement (depuis minuit)</option>
+                <option value="hours">Les dernières heures</option>
+                <option value="since_yesterday">Depuis hier à une heure précise</option>
+              </select>
+            </label>
+            {win.mode === "hours" && (
+              <label className="block"><span className="label">Nombre d'heures (1 à 168)</span>
+                <input className="input !w-28" type="number" min={1} max={168} value={win.hours} onChange={(e) => setWin({ ...win, hours: e.target.value })} /></label>
+            )}
+            {win.mode === "since_yesterday" && (
+              <label className="block"><span className="label">Heure de départ, à Madagascar</span>
+                <select className="input !w-32" value={win.hour} onChange={(e) => setWin({ ...win, hour: Number(e.target.value) })}>
+                  {Array.from({ length: 24 }, (_, h) => <option key={h} value={h}>{String(h).padStart(2, "0")} h</option>)}
+                </select></label>
+            )}
+            <p className="text-xs text-slate-500">Un article dont la date est inconnue n'est jamais écarté : nous ne devinons pas.</p>
+          </div>
+          <div>
+            <span className="label">Thèmes suivis {followed.length === 0 && "(aucun coché : tous les thèmes)"}</span>
+            <div className="grid max-h-56 gap-1 overflow-y-auto rounded-lg border border-slate-200 p-2 sm:grid-cols-2 dark:border-slate-800">
+              {(cats.data || []).map((c) => (
+                <label key={c.id} className="flex items-center gap-2 rounded-md px-2 py-1 text-sm hover:bg-slate-50 dark:hover:bg-slate-800">
+                  <input type="checkbox" checked={followed.includes(c.slug)} onChange={() => toggleFollowed(c.slug)} />
+                  <span className="h-2 w-2 rounded-full" style={{ backgroundColor: c.color }} />{c.name}
+                </label>
+              ))}
+            </div>
+            {followed.length > 0 && <p className="mt-2 text-xs text-slate-500">Chaque article est d'abord classé par l'IA (une requête pour vingt articles) ; il n'apparaît et n'est résumé que s'il correspond à un thème coché. {!s.ai.configured && <b className="text-amber-600">L'IA n'est pas configurée : aucun article n'apparaîtra.</b>}</p>}
+          </div>
+        </div>
+        <div className="mt-4 flex justify-end">
+          <button className="btn-primary" onClick={saveScope} disabled={savingScope}>Enregistrer le périmètre</button>
+        </div>
+      </section>
+
+      <h2 className="mb-2 font-serif text-lg font-semibold text-brand-900 dark:text-white">Sources</h2>
       <div className="card mb-6 overflow-x-auto"><table className="w-full">
         <thead><tr className="border-b border-slate-200 dark:border-slate-800"><th className="th">Source</th><th className="th">État</th><th className="th">Dernière collecte réussie</th><th className="th">Échecs</th></tr></thead>
         <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -64,7 +125,7 @@ export default function AdminAgent() {
           ))}
         </tbody></table></div>
 
-      <h2 className="mb-2 text-sm font-semibold">Journal de collecte</h2>
+      <h2 className="mb-2 font-serif text-lg font-semibold text-brand-900 dark:text-white">Journal de collecte</h2>
       <div className="card overflow-x-auto"><table className="w-full">
         <thead><tr className="border-b border-slate-200 dark:border-slate-800"><th className="th">Début</th><th className="th">Source</th><th className="th">Résultat</th><th className="th">Trouvés</th><th className="th">Nouveaux</th><th className="th">Doublons</th><th className="th">Erreurs</th></tr></thead>
         <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
