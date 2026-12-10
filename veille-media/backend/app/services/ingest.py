@@ -7,7 +7,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
-from app.models import News
+from app.models import News, SeenUrl
 from app.scrapers.extractor import ExtractedPage
 from app.scrapers.base import RawArticle
 from app.utils.dates import sane
@@ -21,7 +21,9 @@ PARTIAL_BELOW = 800   # caractères : en dessous, le texte est considéré comme
 def existing_hashes(db: Session, hashes: list[str]) -> set[str]:
     if not hashes:
         return set()
-    return set(db.scalars(select(News.url_hash).where(News.url_hash.in_(hashes))))
+    seen = set(db.scalars(select(News.url_hash).where(News.url_hash.in_(hashes))))
+    seen |= set(db.scalars(select(SeenUrl.url_hash).where(SeenUrl.url_hash.in_(hashes))))   # articles supprimés
+    return seen
 
 
 def is_republished(db: Session, source_id: int, chash: str) -> bool:

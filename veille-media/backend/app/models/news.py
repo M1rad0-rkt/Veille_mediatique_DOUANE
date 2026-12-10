@@ -37,6 +37,9 @@ class News(Base):
     processing_status: Mapped[str] = mapped_column(
         String(20), default="collected", server_default="collected")  # collected|extracted|enriched|failed
     duplicate_of_id: Mapped[int | None] = mapped_column(ForeignKey("news.id", ondelete="SET NULL"))
+    archived_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))     # archivé : sorti du fil, conservé
+    topic_id: Mapped[int | None] = mapped_column(ForeignKey("topics.id", ondelete="SET NULL"))
+    no_group: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")  # sorti d'un sujet à la main
     search_vector = mapped_column(TSVECTOR, Computed(
         "to_tsvector('french', coalesce(title, '') || ' ' || coalesce(excerpt, ''))", persisted=True))
 
@@ -51,6 +54,7 @@ class News(Base):
         Index("ix_news_source_id", "source_id"),
         Index("ix_news_content_hash", "content_hash"),
         Index("ix_news_processing_status", "processing_status"),
+        Index("ix_news_topic_id", "topic_id"),
         Index("ix_news_search_vector", "search_vector", postgresql_using="gin"),
         Index("ix_news_title_trgm", "title", postgresql_using="gin", postgresql_ops={"title": "gin_trgm_ops"}),
     )
@@ -89,7 +93,17 @@ class NewsSummary(Base):
 
 
 # Un article est visible (liste, compteurs, tableau de bord) s'il n'est ni un doublon, ni hors périmètre
-# (hors fenêtre de dates ou hors catégories suivies), ni en attente de tri par l'IA (quand des catégories sont suivies).
+# (hors fenêtre de dates ou hors catégories suivies), ni en attente de tri par l'IA (quand des catégories sont suivies),
+# ni archivé.
 # Les articles hors périmètre restent en base : cela évite de les recollecter.
 HIDDEN_STATUSES = ("out_of_scope", "pending_triage")
-VISIBLE = and_(News.duplicate_of_id.is_(None), News.processing_status.notin_(HIDDEN_STATUSES))
+VISIBLE = and_(News.duplicate_of_id.is_(None), News.archived_at.is_(None),
+               News.processing_status.notin_(HIDDEN_STATUSES))
+
+
+class SeenUrl(Base):
+    """Mémoire des articles supprimés : seule l'empreinte de l'adresse est gardée, pour ne jamais les recollecter."""
+    __tablename__ = "seen_urls"
+    url_hash: Mapped[str] = mapped_column(String(64), primary_key=True)
+    source_id: Mapped[int | None] = mapped_column(ForeignKey("sources.id", ondelete="SET NULL"))
+    deleted_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

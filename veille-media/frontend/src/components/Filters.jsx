@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import useDebounce from "../hooks/useDebounce";
 
 // Filtres combinables ; l'état vit dans l'URL (partageable, bouton « retour » fonctionnel).
-export default function Filters({ params, setParams, categories, sources, hideCategory = false }) {
+export default function Filters({ params, setParams, categories, sources, hideCategory = false, hideStatus = false }) {
   const [q, setQ] = useState(params.get("q") || "");
   const debounced = useDebounce(q, 400);
   useEffect(() => { setQ(params.get("q") || ""); }, [params.get("q")]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -33,11 +33,11 @@ export default function Filters({ params, setParams, categories, sources, hideCa
           {sources.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
         </select>
       </label>
-      <label><span className="label">Statut</span>
+      {!hideStatus && <label><span className="label">Statut</span>
         <select className="input" value={val("read_status", "all")} onChange={(e) => setParams({ read_status: e.target.value === "all" ? "" : e.target.value })}>
           <option value="all">Tous</option><option value="unread">Non lus</option><option value="read">Lus</option>
         </select>
-      </label>
+      </label>}
       <label><span className="label">Du</span>
         <input type="date" className="input" value={val("date_from")} onChange={(e) => setParams({ date_from: e.target.value })} />
       </label>

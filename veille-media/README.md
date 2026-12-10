@@ -59,6 +59,16 @@ Sources (RSS / sitemap / HTML) ──► Agent (worker) ──► PostgreSQL ◄
   donnée, en heure de Madagascar) et des *thèmes suivis*. Les articles trop anciens sont mémorisés sans télécharger leur page ; un article sans date n'est jamais écarté.
   Quand des thèmes sont suivis, les nouveaux articles restent cachés jusqu'à un tri par l'IA (une requête pour vingt articles) : seuls ceux qui correspondent
   sont affichés et résumés, les autres sont mis de côté (et reviennent si l'on change de thèmes). Sans clé IA, aucun article n'apparaît tant que des thèmes sont suivis.
+- **Regroupement par sujet** : les articles récents qui parlent du même événement (mots du titre et du début du texte en commun, 72 h) sont réunis en un
+  *sujet* avec un résumé unique (une requête IA pour tout le sujet). L'IA peut signaler un article hors sujet : il est détaché. L'administrateur peut aussi
+  retirer un article d'un sujet ou dissoudre le sujet ; ces articles ne sont plus regroupés automatiquement. Les seuils sont prudents (`THRESHOLD` dans
+  `services/topics.py`) : mieux vaut rater un regroupement que fusionner deux affaires. Il n'y a pas encore de fusion manuelle de deux sujets.
+- **Gestion des actualités** (Administration → Gestion des actualités) : onglets Actives / Archivées / Hors périmètre, sélection multiple, archivage
+  (sort du fil, reste conservé), restauration, suppression définitive (réservée aux articles archivés ou écartés), « Archiver ce qui a plus de N jours »,
+  « Vider l'archive » et « Repartir de zéro ».
+- **Ne pas recollecter** : un article est reconnu par l'empreinte de son adresse (et de son titre pour une même source). Un article archivé reste en base,
+  donc n'est pas recollecté. Quand on supprime, l'empreinte est gardée (table `seen_urls`) : l'article ne revient pas. Cette mémoire peut être décochée
+  à la suppression. « Repartir de zéro » réinitialise aussi l'ETag des flux, sinon un flux « inchangé » (HTTP 304) n'apporterait rien.
 - **Fréquence** : par source (`interval_minutes`) et valeur par défaut modifiable dans Administration → Agent. Après des échecs consécutifs, l'intervalle double (x2, x4, x8 max).
 
 ## Tests

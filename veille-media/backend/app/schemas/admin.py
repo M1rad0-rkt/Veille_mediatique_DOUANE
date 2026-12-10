@@ -110,3 +110,42 @@ class ProbeOut(BaseModel):
     recommended_type: str | None
     notes: list[str]
     applied: bool
+
+
+# ---- Gestion des actualités ----
+class AdminNewsRow(BaseModel):
+    id: int
+    title: str
+    url: str
+    source_name: str
+    published_at: datetime | None
+    collected_at: datetime
+    processing_status: str
+    summary_status: str | None
+    archived_at: datetime | None
+    topic_id: int | None
+    categories: list[str]
+
+
+class AdminNewsPage(BaseModel):
+    items: list[AdminNewsRow]
+    total: int
+    page: int
+    pages: int
+    counts: dict[str, int]
+
+
+class IdsIn(BaseModel):
+    ids: list[int] = Field(min_length=1, max_length=1000)
+    keep_memory: bool = True            # utilisé seulement par la suppression
+
+
+class ArchiveOlderIn(BaseModel):
+    days: int = Field(ge=1, le=3650)
+    source_id: int | None = None
+
+
+class PurgeIn(BaseModel):
+    confirm: str
+    keep_memory: bool = True
+    clear_logs: bool = False

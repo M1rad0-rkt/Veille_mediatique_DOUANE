@@ -10,6 +10,7 @@ from app.database.session import SessionLocal
 from app.models import AgentRequest, AppSetting, Source
 from app.scrapers.base import PoliteClient
 from app.services.enrichment import process_pending
+from app.services.topics import process_topics
 
 log = logging.getLogger(__name__)
 
@@ -76,6 +77,9 @@ def process_ai() -> None:
             n = process_pending(db)
             if n:
                 log.info("IA : %s article(s) traité(s)", n)
+            t = process_topics(db)            # regroupement par sujet puis résumé unique de chaque sujet
+            if t:
+                log.info("IA : %s sujet(s) résumé(s)", t)
     except Exception:
         log.exception("process_ai a échoué")
 

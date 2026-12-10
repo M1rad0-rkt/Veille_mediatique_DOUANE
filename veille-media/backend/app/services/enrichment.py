@@ -136,6 +136,7 @@ def enrich_news(db: Session, news: News, provider: AIProvider) -> None:
             news.processing_status = "failed"
         db.commit()
         return
+    db.flush()   # la session n'enregistre pas toute seule (autoflush désactivé) : sans cela, les nouvelles catégories sont invisibles au contrôle
     news.processing_status = "enriched" if _in_scope(db, news) else "out_of_scope"
     db.commit()
 

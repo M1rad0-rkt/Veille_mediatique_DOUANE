@@ -37,7 +37,7 @@ def _clean():
     yield
     with SessionLocal() as db:
         db.execute(text("TRUNCATE user_favorites, user_read_history, news_categories, news_summaries, "
-                        "news, collection_logs, agent_requests, sources RESTART IDENTITY CASCADE"))
+                        "news, topics, seen_urls, collection_logs, agent_requests, sources RESTART IDENTITY CASCADE"))
         db.commit()
 
 

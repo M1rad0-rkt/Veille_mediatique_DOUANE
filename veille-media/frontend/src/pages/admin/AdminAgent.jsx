@@ -6,6 +6,13 @@ import { errorMessage } from "../../services/api";
 import { admin, agent, categories as categoriesApi } from "../../services/endpoints";
 import { formatDateTime, timeAgo } from "../../utils/format";
 
+const windowLabel = (w) => ({
+  off: "Sans limite (les derniers articles de chaque flux)",
+  today: "Aujourd'hui seulement (depuis minuit)",
+  hours: `Les ${w.hours} dernières heures`,
+  since_yesterday: `Depuis hier à ${String(w.hour).padStart(2, "0")} h (heure de Madagascar)`,
+}[w.mode] || "Sans limite");
+
 export default function AdminAgent() {
   const status = useAsync(() => agent.status(), []);
   const logs = useAsync(() => agent.logs({ page_size: 30 }), []);
@@ -26,15 +33,21 @@ export default function AdminAgent() {
   const [win, setWin] = useState({ mode: "off", hours: 24, hour: 12 });
   const [followed, setFollowed] = useState([]);
   const [savingScope, setSavingScope] = useState(false);
+  const [editingScope, setEditingScope] = useState(false);
   useEffect(() => {
     if (settings.data) { setWin(settings.data.collect_window); setFollowed(settings.data.followed_category_slugs); }
   }, [settings.data]);
+  const cancelScope = () => {
+    if (settings.data) { setWin(settings.data.collect_window); setFollowed(settings.data.followed_category_slugs); }
+    setEditingScope(false);
+  };
   const toggleFollowed = (slug) => setFollowed((f) => (f.includes(slug) ? f.filter((x) => x !== slug) : [...f, slug]));
   const saveScope = async () => {
     setSavingScope(true);
     try {
       await admin.saveSettings({ collect_window: { ...win, hours: Number(win.hours), hour: Number(win.hour) }, followed_category_slugs: followed });
       setMsg("Périmètre enregistré. Il s'applique à la prochaine collecte.");
+      setEditingScope(false);
       settings.reload(); status.reload();
     } catch (e) { setMsg(errorMessage(e)); } finally { setSavingScope(false); }
   };
@@ -72,8 +85,20 @@ export default function AdminAgent() {
       </div>
 
       <section className="card mb-6 p-5">
-        <h2 className="font-serif text-lg font-semibold text-brand-900 dark:text-white">Périmètre de collecte</h2>
-        <p className="mt-1 text-sm text-slate-500">Limitez ce qui est gardé : seule la période choisie et les thèmes cochés apparaissent dans le fil. Le reste est mis de côté, sans résumé.</p>
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h2 className="font-serif text-lg font-semibold text-brand-900 dark:text-white">Périmètre de collecte</h2>
+            <p className="mt-1 text-sm text-slate-500">Seuls la période et les thèmes ci-dessous apparaissent dans le fil. Le reste est mis de côté, sans résumé.</p>
+          </div>
+          {!editingScope && <button className="btn-outline" onClick={() => setEditingScope(true)}>Modifier le périmètre</button>}
+        </div>
+        {!editingScope ? (
+          <dl className="mt-4 grid gap-4 text-sm sm:grid-cols-2">
+            <div className="panel px-4 py-3"><dt className="text-xs font-medium text-slate-500">Période collectée</dt><dd className="mt-1 font-medium">{windowLabel(win)}</dd></div>
+            <div className="panel px-4 py-3"><dt className="text-xs font-medium text-slate-500">Thèmes suivis</dt>
+              <dd className="mt-1 font-medium">{followed.length === 0 ? "Tous les thèmes" : (cats.data || []).filter((c) => followed.includes(c.slug)).map((c) => c.name).join(", ")}</dd></div>
+          </dl>
+        ) : (<>
         <div className="mt-4 grid gap-6 lg:grid-cols-2">
           <div className="space-y-3">
             <label className="block"><span className="label">Période collectée</span>
@@ -109,9 +134,11 @@ export default function AdminAgent() {
             {followed.length > 0 && <p className="mt-2 text-xs text-slate-500">Chaque article est d'abord classé par l'IA (une requête pour vingt articles) ; il n'apparaît et n'est résumé que s'il correspond à un thème coché. {!s.ai.configured && <b className="text-amber-600">L'IA n'est pas configurée : aucun article n'apparaîtra.</b>}</p>}
           </div>
         </div>
-        <div className="mt-4 flex justify-end">
+        <div className="mt-4 flex justify-end gap-2">
+          <button className="btn-ghost" onClick={cancelScope} disabled={savingScope}>Annuler</button>
           <button className="btn-primary" onClick={saveScope} disabled={savingScope}>Enregistrer le périmètre</button>
         </div>
+        </>)}
       </section>
 
       <h2 className="mb-2 font-serif text-lg font-semibold text-brand-900 dark:text-white">Sources</h2>

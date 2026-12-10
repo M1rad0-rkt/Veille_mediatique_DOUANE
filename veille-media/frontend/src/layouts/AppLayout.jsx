@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Activity, Bell, History, LayoutDashboard, LogOut, Menu, Moon, Newspaper, Radio, Search, Star, Sun, Tags, Users, X } from "lucide-react";
+import { Activity, Archive, Bell, History, Layers, LayoutDashboard, LogOut, Menu, Moon, Newspaper, Radio, Search, Star, Sun, Tags, Users, X } from "lucide-react";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import Brand from "../components/Brand";
 import { useAuth } from "../contexts/AuthContext";
@@ -35,6 +35,7 @@ function Sidebar({ onNavigate }) {
     <nav className="flex flex-1 flex-col gap-0.5 overflow-y-auto px-3 pb-6">
       <Item to="/" icon={LayoutDashboard}>Tableau de bord</Item>
       <Item to="/actualites" icon={Newspaper}>Fil d'actualités</Item>
+      <Item to="/sujets" icon={Layers}>Par sujet</Item>
       <GroupTitle>Catégories</GroupTitle>
       {(groups || []).map((g) => (
         <Item key={g.nav_group} to={`/categorie/${g.nav_group}`} count={g.count}>{NAV_LABELS[g.nav_group] || g.nav_group}</Item>
@@ -46,6 +47,7 @@ function Sidebar({ onNavigate }) {
         <>
           <GroupTitle>Administration</GroupTitle>
           <Item to="/admin/agent" icon={Activity}>Agent de collecte</Item>
+          <Item to="/admin/actualites" icon={Archive}>Gestion des actualités</Item>
           <Item to="/admin/sources" icon={Radio}>Sources</Item>
           <Item to="/admin/categories" icon={Tags}>Catégories</Item>
           <Item to="/admin/utilisateurs" icon={Users}>Utilisateurs</Item>
